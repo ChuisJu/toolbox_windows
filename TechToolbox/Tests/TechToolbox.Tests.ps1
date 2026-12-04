@@ -105,3 +105,34 @@ Describe 'Droits NTFS' {
         }
     }
 }
+
+Describe 'Qualité du module' {
+    BeforeAll {
+        $cmds = (Get-Command -Module TechToolbox).Name
+        $catalog = InModuleScope TechToolbox { $script:TTCatalog.Values | ForEach-Object { $_ } }
+    }
+    It 'chaque commande exportée a un synopsis et au moins un exemple' {
+        foreach ($c in $cmds) {
+            $h = Get-Help $c
+            $h.Synopsis.Trim() | Should -Not -BeLike "$c*" -Because "$c doit avoir un .SYNOPSIS"
+            $h.Examples | Should -Not -BeNullOrEmpty -Because "$c doit avoir un .EXAMPLE"
+        }
+    }
+    It 'chaque commande figure dans le catalogue de Get-TTHelp, et inversement' {
+        $cmds | Where-Object { $catalog -notcontains $_ } | Should -BeNullOrEmpty
+        $catalog | Where-Object { $cmds -notcontains $_ } | Should -BeNullOrEmpty
+    }
+    It 'les commandes qui modifient quelque chose acceptent -WhatIf' {
+        $verbs = 'Set', 'New', 'Remove', 'Clear', 'Reset', 'Repair', 'Restart', 'Disable', 'Restore', 'Uninstall', 'Unlock', 'Copy', 'Sync', 'Send', 'Import', 'Invoke'
+        $exempt = 'Send-TTWakeOnLan', 'Invoke-TTFleetReport', 'Set-TTConfig', 'Stop-TTRestart', 'New-TTPassword'
+        foreach ($c in $cmds | Where-Object { $verbs -contains ($_ -split '-')[0] -and $exempt -notcontains $_ }) {
+            (Get-Command $c).Parameters.ContainsKey('WhatIf') | Should -BeTrue -Because "$c modifie le système"
+        }
+    }
+    It 'tous les fichiers .ps1 sont en UTF-8 avec BOM' {
+        Get-ChildItem (Join-Path $PSScriptRoot '..') -Recurse -Include *.ps1, *.psm1, *.psd1 | ForEach-Object {
+            $b = [IO.File]::ReadAllBytes($_.FullName)
+            ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) | Should -BeTrue -Because "$($_.Name) contient des accents"
+        }
+    }
+}

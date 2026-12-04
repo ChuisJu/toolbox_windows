@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'TechToolbox.psm1'
-    ModuleVersion        = '1.1.0'
+    ModuleVersion        = '1.2.0'
     GUID                 = '1ff9cadd-e11f-4bb4-ba0b-f0bb408fc1fb'
     Author               = 'Julien Dubois'
     CompanyName          = 'Formation PowerShell - techniciens de proximité'
@@ -11,31 +11,48 @@
     FunctionsToExport    = @(
         'Clear-TTAppCache',
         'Clear-TTTempFile',
+        'Compare-TTUserGroup',
+        'Connect-TTRemote',
         'ConvertTo-TTLogin',
+        'Copy-TTFileToComputer',
         'Copy-TTUserGroup',
         'Disable-TTUser',
+        'Find-TTComputer',
         'Find-TTLockoutSource',
         'Find-TTUser',
         'Get-TTADReport',
         'Get-TTAppCrash',
+        'Get-TTBatteryHealth',
         'Get-TTBitLockerKey',
+        'Get-TTCertificate',
         'Get-TTComputerReport',
         'Get-TTConfig',
         'Get-TTDiskSpace',
+        'Get-TTEmptyGroup',
         'Get-TTGpResult',
+        'Get-TTGroupMember',
+        'Get-TTHelp',
         'Get-TTInstalledSoftware',
         'Get-TTLapsPassword',
         'Get-TTLocalAdmin',
         'Get-TTLog',
         'Get-TTLoggedOnUser',
+        'Get-TTMappedDrive',
+        'Get-TTOSReport',
         'Get-TTPasswordExpiry',
+        'Get-TTPerformance',
+        'Get-TTPrinterStatus',
         'Get-TTRestartHistory',
         'Get-TTStaleAccount',
+        'Get-TTStartupItem',
+        'Get-TTUpdateStatus',
         'Get-TTUser',
         'Get-TTUserProfile',
+        'Get-TTWifiInfo',
         'Import-TTUser',
         'Invoke-TTFleetReport',
         'Invoke-TTGpUpdate',
+        'Invoke-TTScript',
         'New-TTConfigFile',
         'New-TTPassword',
         'New-TTUser',
@@ -47,24 +64,31 @@
         'Reset-TTUserProfile',
         'Reset-TTWindowsUpdate',
         'Restart-TTComputer',
+        'Restart-TTService',
         'Restore-TTUser',
+        'Search-TTEvent',
         'Send-TTUserMessage',
+        'Send-TTWakeOnLan',
         'Set-TTConfig',
         'Start-TechToolbox',
         'Stop-TTRestart',
+        'Sync-TTTime',
         'Test-TTFolderAccess',
         'Test-TTNetwork',
         'Test-TTPendingReboot',
+        'Uninstall-TTSoftware',
         'Unlock-TTUser'
     )
     CmdletsToExport      = @()
     VariablesToExport    = @()
     AliasesToExport      = @('tt')
     FileList             = @()
+    HelpInfoURI          = 'https://github.com/ChuisJu/toolbox_windows'
     PrivateData          = @{
         PSData = @{
             Tags         = @('Support', 'Helpdesk', 'ActiveDirectory', 'Inventaire', 'Windows')
-            ReleaseNotes = '1.1.0 - LAPS, BitLocker, GPO (gpupdate, gpresult), profils, caches Teams/Outlook/Edge, OneDrive, réparation Office, contrôle des droits sur un dossier. 1.0.0 - première version.'
+            ProjectUri   = 'https://github.com/ChuisJu/toolbox_windows'
+            ReleaseNotes = 'Voir CHANGELOG.md'
         }
     }
 }

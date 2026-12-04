@@ -41,6 +41,21 @@
         ExtraTargets    = @()
     }
 
+    # ---------------------------------------------------------------- Versions de Windows (Get-TTOSReport)
+    # À tenir à jour avec le calendrier de support Microsoft (learn.microsoft.com/lifecycle) :
+    # Windows 11 Famille/Professionnel : 24 mois par version ; Entreprise/Éducation : 36 mois.
+    OS = @{
+        MinimumClientBuild = 26100         # En dessous : « à mettre à jour ». Windows 10 est toujours signalé.
+        BuildNames = @{
+            '19045' = 'Windows 10 22H2'
+            '22000' = 'Windows 11 21H2'
+            '22621' = 'Windows 11 22H2'
+            '22631' = 'Windows 11 23H2'
+            '26100' = 'Windows 11 24H2'
+            '26200' = 'Windows 11 25H2'
+        }
+    }
+
     # ---------------------------------------------------------------- Postes : administrateurs locaux autorisés
     LocalAdmin = @{
         # Comparaison sur le nom court (après le \), jokers autorisés

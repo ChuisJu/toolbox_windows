@@ -23,6 +23,7 @@ function Start-TechToolbox {
         Menu interactif de la boîte à outils (alias : tt).
     .DESCRIPTION
         Toutes les fonctions du module, accessibles sans connaître leur syntaxe.
+        H : aide ; ?n : aide de l'action n ; R : recettes de dépannage ;
         G : dernier résultat dans une grille ; E : export CSV ; L : journal ; C : configuration.
     .EXAMPLE
         Start-TechToolbox
@@ -65,6 +66,19 @@ function Start-TechToolbox {
         & $A '8'  'POSTE' 'Sessions ouvertes'                      { Get-TTLoggedOnUser -ComputerName (Read-TTComputer) }
         & $A '9'  'POSTE' 'Profils utilisateurs'                   { Get-TTUserProfile -ComputerName (Read-TTComputer) }
 
+        & $A '50' 'POSTE' 'Performances (CPU, RAM, disque)'        { Get-TTPerformance -ComputerName (Read-TTComputer) } 'List'
+        & $A '51' 'POSTE' 'Programmes au démarrage'                { Get-TTStartupItem -ComputerName (Read-TTComputer) }
+        & $A '52' 'POSTE' 'État Windows Update'                    { Get-TTUpdateStatus -ComputerName (Read-TTComputer) } 'List'
+        & $A '53' 'POSTE' 'Usure de la batterie'                   { Get-TTBatteryHealth -ComputerName (Read-TTComputer) }
+        & $A '54' 'POSTE' 'Certificats qui expirent'               { $c = Read-TTComputer; Get-TTCertificate -ComputerName $c -Days ([int](Read-TTValue 'Dans les N jours' '30')) }
+        & $A '55' 'POSTE' 'État des imprimantes'                   { Get-TTPrinterStatus -ComputerName (Read-TTComputer) }
+        & $A '56' 'POSTE' 'Connexion Wi-Fi'                        { Get-TTWifiInfo -ComputerName (Read-TTComputer) } 'List'
+        & $A '57' 'POSTE' 'Lecteurs réseau des utilisateurs'       { Get-TTMappedDrive -ComputerName (Read-TTComputer) }
+        & $A '58' 'POSTE' 'Rechercher dans les journaux'           {
+            $c = Read-TTComputer; $k = Read-TTValue 'Mot à chercher (vide = toutes les erreurs)' ''; $h = [int](Read-TTValue 'Heures' '24')
+            if ($k) { Search-TTEvent -ComputerName $c -Keyword $k -Hours $h } else { Search-TTEvent -ComputerName $c -Level Critical, Error -Hours $h }
+        }
+
         & $A '10' 'DÉPANNAGE' 'Diagnostic réseau (ce poste)'       { Test-TTNetwork }
         & $A '11' 'DÉPANNAGE' 'Réparer le réseau (ce poste)'       { Repair-TTNetwork -Level (Read-TTValue 'Niveau Light ou Full' 'Light') }
         & $A '12' 'DÉPANNAGE' 'Débloquer l''impression'           { Repair-TTPrintSpooler -ComputerName (Read-TTComputer) -Confirm:$false }
@@ -87,6 +101,17 @@ function Start-TechToolbox {
             Clear-TTAppCache -App $apps -UserName $u -ComputerName $c -WhatIf | Out-Host
             if (Read-TTYesNo 'Fermer l''application et vider le cache') { Clear-TTAppCache -App $apps -UserName $u -ComputerName $c -RebuildOst:($apps -contains 'Outlook' -and (Read-TTYesNo 'Reconstruire aussi le fichier OST')) -Confirm:$false }
         }
+        & $A '60' 'DÉPANNAGE' 'Redémarrer un service'              { $c = Read-TTComputer; Restart-TTService -ComputerName $c -Name ((Read-TTValue 'Nom du service (ex. Spooler)' -Mandatory) -split '[,; ]+') -Confirm:$false }
+        & $A '61' 'DÉPANNAGE' 'Resynchroniser l''heure'             { Sync-TTTime -ComputerName (Read-TTComputer) -Confirm:$false }
+        & $A '62' 'DÉPANNAGE' 'Désinstaller un logiciel'           {
+            $c = Read-TTComputer; $n = '*{0}*' -f (Read-TTValue 'Nom du logiciel' -Mandatory)
+            Uninstall-TTSoftware -Name $n -ComputerName $c -WhatIf
+            if (Read-TTYesNo 'Désinstaller') { Uninstall-TTSoftware -Name $n -ComputerName $c -Confirm:$false }
+        }
+        & $A '70' 'À DISTANCE' 'Ouvrir RDP / Assistance / C$ / Gestion' { Connect-TTRemote (Read-TTValue 'Poste' -Mandatory) -Mode (Read-TTValue 'Rdp, Assistance, Explorer, Gestion, Journaux ou Services' 'Rdp') }
+        & $A '71' 'À DISTANCE' 'Allumer un poste (Wake-on-LAN)'    { Send-TTWakeOnLan -MacAddress (Read-TTValue 'Adresse MAC' -Mandatory) }
+        & $A '72' 'À DISTANCE' 'Copier des fichiers vers des postes' { Copy-TTFileToComputer -Path (Read-TTValue 'Fichier ou dossier source' -Mandatory) -Destination (Read-TTValue 'Dossier de destination' 'C:\Temp') -ComputerName (Read-TTComputer) -Confirm:$false }
+        & $A '73' 'À DISTANCE' 'Exécuter un script sur des postes' { $f = Read-TTValue 'Chemin du script .ps1' -Mandatory; Invoke-TTScript -Path $f -ComputerName (Read-TTComputer) -Report }
         & $A '40' 'GPO ET OFFICE' 'Forcer les stratégies de groupe'   { Invoke-TTGpUpdate -ComputerName (Read-TTComputer) -Confirm:$false }
         & $A '41' 'GPO ET OFFICE' 'GPO appliquées / refusées'         { $c = Read-TTComputer; $u = Read-TTValue 'Utilisateur DOMAINE\login (vide = partie ordinateur)' ''; Get-TTGpResult -ComputerName $c[0] -UserName $u -IncludeEvents }
         & $A '42' 'GPO ET OFFICE' 'Réparer Office'                    { Repair-TTOffice -ComputerName (Read-TTComputer) -Type (Read-TTValue 'Type Quick ou Online' 'Quick') }
@@ -122,6 +147,11 @@ function Start-TechToolbox {
         & $A '33' 'ACTIVE DIRECTORY' 'Mot de passe LAPS d''un poste'      { Get-TTLapsPassword (Read-TTValue 'Poste' -Mandatory) -ToClipboard:(Read-TTYesNo 'Copier dans le presse-papiers plutôt que l''afficher') } 'List' $true
         & $A '34' 'ACTIVE DIRECTORY' 'Clé de récupération BitLocker'     { Get-TTBitLockerKey (Read-TTValue 'Poste' -Mandatory) -KeyId (Read-TTValue 'Début de l''ID de clé (vide = toutes)' '') } 'List' $true
         & $A '35' 'ACTIVE DIRECTORY' 'Pourquoi pas accès à ce dossier ?' { Test-TTFolderAccess -Path (Read-TTValue 'Chemin (\\serveur\partage\dossier)' -Mandatory) -Identity (Read-TTValue 'Login' -Mandatory) } 'List' $true
+        & $A '36' 'ACTIVE DIRECTORY' 'Membres d''un groupe'             { Get-TTGroupMember (Read-TTValue 'Groupe' -Mandatory) -Recursive } 'Table' $true
+        & $A '37' 'ACTIVE DIRECTORY' 'Comparer les groupes de deux comptes' { Compare-TTUserGroup (Read-TTValue 'Premier login' -Mandatory) (Read-TTValue 'Second login' -Mandatory) -Recursive } 'Table' $true
+        & $A '38' 'ACTIVE DIRECTORY' 'Trouver un poste (nom, description)' { Find-TTComputer (Read-TTValue 'Recherche' -Mandatory) -ResolveIP } 'Table' $true
+        & $A '39' 'ACTIVE DIRECTORY' 'Versions de Windows du parc'     { Get-TTOSReport } 'Table' $true
+        & $A '46' 'ACTIVE DIRECTORY' 'Groupes vides'                   { Get-TTEmptyGroup } 'Table' $true
     ) | Where-Object { $hasAD -or -not $_.AD }
 
     $last = $null
@@ -141,7 +171,7 @@ function Start-TechToolbox {
                 Write-Host $l
             }
         }
-        Write-Host "`n   G. Dernier résultat en grille   E. Exporter en CSV   L. Journal   C. Configuration   Q. Quitter" -ForegroundColor DarkCyan
+        Write-Host "`n   H. Aide   ?n. Aide de l'action n   R. Recettes de dépannage   G. Résultat en grille   E. Export CSV   L. Journal   C. Config   Q. Quitter" -ForegroundColor DarkCyan
         if (-not $isAdmin) { Write-Host '   (console non administrateur : certaines actions échoueront)' -ForegroundColor DarkYellow }
         $choice = (Read-Host "`nChoix").Trim().ToUpper()
 
@@ -157,6 +187,16 @@ function Start-TechToolbox {
                 Read-Host 'Entrée pour continuer' | Out-Null
             }
             'L' { Get-TTLog -Days 7 | Out-GridView -Title 'Journal TechToolbox (7 jours)'; }
+            'H' { Get-TTHelp | Out-Host; Read-Host 'Entrée pour continuer' | Out-Null }
+            'R' { Get-TTHelp -Recipes | Out-Host; Read-Host 'Entrée pour continuer' | Out-Null }
+            { $_ -match '^\?\s*(\d+)$' } {
+                $null = $_ -match '(\d+)'
+                $a = $actions | Where-Object Key -eq $Matches[1]
+                $cmd = if ($a) { [regex]::Match($a.Run.ToString(), '\b[A-Z][a-z]+-TT\w+').Value }
+                if ($cmd) { Get-Help $cmd -Detailed | Out-Host } else { Write-Host 'Action inconnue.' -ForegroundColor Red }
+                Read-Host 'Entrée pour continuer' | Out-Null
+                continue
+            }
             'C' {
                 Write-Host "Configuration active : $(Get-TTConfig -Source)" -ForegroundColor Cyan
                 Write-Host "Journaux : $(Expand-TTPath $cfg.LogPath)`nRapports : $(Expand-TTPath $cfg.ReportPath)"

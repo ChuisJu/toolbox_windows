@@ -12,6 +12,17 @@
 }
 
 function ConvertTo-TTLogin {
+    <#
+    .SYNOPSIS
+        Fabrique un login normalisé (sans accent, ligature, espace ni apostrophe) selon le format de la configuration.
+    .DESCRIPTION
+        Jetons du format : {prenom} {nom} {p} (initiale du prénom) {n} (initiale du nom).
+        Longueur limitée à AD.LoginMaxLength (20 par défaut, limite du sAMAccountName).
+    .EXAMPLE
+        ConvertTo-TTLogin -Prenom 'Hélène' -Nom "D'Arc"                 # helene.darc
+    .EXAMPLE
+        ConvertTo-TTLogin -Prenom 'Marie' -Nom 'Dupont' -Format '{p}{nom}'  # mdupont
+    #>
     param(
         [Parameter(Mandatory)][string]$Prenom,
         [Parameter(Mandatory)][string]$Nom,
@@ -38,7 +49,17 @@ function Format-TTDisplayName {
 }
 
 function New-TTPassword {
-    <# Mot de passe aléatoire cryptographique, au moins un caractère de chaque famille #>
+    <#
+    .SYNOPSIS
+        Génère un mot de passe aléatoire robuste (générateur cryptographique, sans caractères ambigus).
+    .DESCRIPTION
+        Au moins une majuscule, une minuscule, un chiffre et un caractère spécial.
+        Jeux de caractères et longueur par défaut : section Password de la configuration.
+    .EXAMPLE
+        New-TTPassword
+    .EXAMPLE
+        New-TTPassword -Length 20 | Set-Clipboard
+    #>
     param([int]$Length, [switch]$AsSecureString)
     $pc = (Get-TTConfig).Password
     if (-not $Length) { $Length = [int]$pc.Length }

@@ -1,0 +1,82 @@
+﻿TOPIC
+    about_TechToolbox
+
+SHORT DESCRIPTION
+    Boîte à outils PowerShell du technicien de proximité : postes Windows,
+    réseau, profils, GPO, Active Directory, rapports et journal des actions.
+
+LONG DESCRIPTION
+    TechToolbox regroupe les gestes quotidiens du support (inventaire, dépannage,
+    comptes AD, arrivées et départs) dans des commandes homogènes, utilisables
+    sur un poste ou sur cent, avec ou sans connaître PowerShell.
+
+  DÉMARRER
+    Import-Module TechToolbox
+    tt                              Menu interactif (alias de Start-TechToolbox)
+    Get-TTHelp                      Commandes par thème
+    Get-TTHelp -Recipes             Que faire pour tel symptôme
+    Get-TTHelp -Search imprimante   Trouver la bonne commande
+    Get-TTHelp Get-TTUser           Aide détaillée d'une commande
+
+  DANS LE MENU
+    H        aide            ?12      aide de l'action 12
+    R        recettes        G        dernier résultat dans une grille
+    E        export CSV      L        journal des actions
+    C        configuration   Q        quitter
+
+  RÈGLES COMMUNES À TOUTES LES COMMANDES
+    -ComputerName   Un ou plusieurs postes (traités en parallèle via WinRM).
+                    Sans ce paramètre : le poste local.
+    -Credential     Compte à utiliser pour les postes distants.
+    Pipeline        Get-ADComputer ... | Get-TTComputerReport
+                    Import-Csv postes.csv | Get-TTDiskSpace
+    -WhatIf         Simulation : affiche ce qui serait fait, sans rien faire.
+    -Confirm        Demande une confirmation par action ; les actions lourdes
+                    (redémarrage, départ, réinitialisation) la demandent d'office.
+    Resultat        Colonne OK / AVERT / KO quand un état est évalué.
+    Alertes         Colonne de synthèse des anomalies détectées.
+
+  CONFIGURATION
+    Tout ce qui dépend de l'organisation est dans un fichier .psd1 :
+    OU, format des logins, groupes par service, seuils, applications métier,
+    administrateurs locaux autorisés, chemins des journaux et rapports.
+
+    Ordre de recherche (le premier trouvé est fusionné avec les valeurs par défaut) :
+      1. Set-TTConfig -Path <fichier>            (pour la session)
+      2. Variable d'environnement TECHTOOLBOX_CONFIG
+      3. %ProgramData%\TechToolbox\TechToolbox.config.psd1
+
+    New-TTConfigFile -Open    crée le fichier de l'organisation
+    Get-TTConfig -Source      indique le fichier actif
+
+  JOURNAL ET RAPPORTS
+    Chaque action est journalisée (date ; niveau ; technicien ; poste ;
+    fonction ; cible ; message) dans LogPath, un fichier par mois.
+    Les mots de passe, clés BitLocker et mots de passe LAPS ne sont jamais
+    écrits dans le journal : seule la consultation est tracée.
+    Get-TTLog -Days 7 -Level Action | Out-GridView
+
+    Les rapports HTML et CSV sont écrits dans ReportPath.
+
+  PRÉREQUIS ET DROITS
+    Windows PowerShell 5.1 en console administrateur.
+    Postes distants : WinRM actif (GPO ou Enable-PSRemoting), compte
+      administrateur des postes.
+    Active Directory : RSAT « Outils AD DS » et délégation sur les OU.
+    LAPS / BitLocker : délégation de lecture des attributs correspondants.
+    Find-TTLockoutSource : lecture du journal Sécurité du PDC.
+
+  PIÈGES CONNUS
+    - Encodage : garder les fichiers .ps1 en UTF-8 avec BOM (accents en 5.1).
+    - CSV Excel « point-virgule » = ANSI : Import-TTUser -Encoding Default.
+    - Double saut : une commande à distance ne peut pas ouvrir un partage réseau.
+    - gpupdate /target:user à distance vise la session du technicien :
+      utiliser Invoke-TTGpUpdate (Invoke-GPUpdate si la GPMC est installée).
+    - LastLogonDate est répliquée avec 9 à 14 jours de retard.
+    - Windows 11 24H2+ : Get-TTWifiInfo nécessite les services de localisation.
+
+SEE ALSO
+    Get-TTHelp
+    Start-TechToolbox
+    Get-TTConfig
+    README.md du dépôt

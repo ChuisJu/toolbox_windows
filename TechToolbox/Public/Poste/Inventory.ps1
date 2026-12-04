@@ -9,7 +9,7 @@
     .EXAMPLE
         Get-TTComputerReport
     .EXAMPLE
-        Get-TTComputerReport -ComputerName PC01, PC02 | Format-Table ComputerName, Model, OS, UptimeDays, Alertes
+        Get-TTComputerReport -ComputerName PC01, PC02 | Format-Table ComputerName, Modele, OS, UptimeJours, Alertes
     .EXAMPLE
         Get-ADComputer -Filter * -SearchBase 'OU=Postes,DC=corp,DC=local' | Get-TTComputerReport -Html
     #>
@@ -67,6 +67,7 @@
                 LibreGo        = [math]::Round($sys.FreeSpace / 1GB, 1)
                 LibrePct       = $freePct
                 IPv4           = ($net.IPv4Address.IPAddress -join ', ')
+                MAC            = $net.NetAdapter.MacAddress
                 Passerelle     = ($net.IPv4DefaultGateway.NextHop -join ', ')
                 DNS            = ($net.DNSServer | Where-Object AddressFamily -eq 2 | ForEach-Object { $_.ServerAddresses }) -join ', '
                 Domaine        = $cs.Domain
