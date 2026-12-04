@@ -47,8 +47,9 @@
                 }
             }
             if ($RecycleBin -and -not $Simulate) {
-                Clear-RecycleBin -Force -ErrorAction SilentlyContinue
-                [PSCustomObject]@{ ComputerName = $env:COMPUTERNAME; Dossier = 'Corbeille'; Fichiers = $null; Supprimes = 'vidée'; Mo = $null }
+                if (Test-TTcCommand Clear-RecycleBin) { Clear-RecycleBin -Force -ErrorAction SilentlyContinue; $st = 'vidée' }
+                else { Get-ChildItem "$env:SystemDrive\`$Recycle.Bin" -Force -ErrorAction SilentlyContinue | Get-ChildItem -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; $st = 'vidée (méthode Windows 7)' }
+                [PSCustomObject]@{ ComputerName = $env:COMPUTERNAME; Dossier = 'Corbeille'; Fichiers = $null; Supprimes = $st; Mo = $null }
             }
         }
         $res = Invoke-TTCommand -ComputerName $all -ScriptBlock $sb -ArgumentList $OlderThanDays, $simulate, $IncludeUpdateCache.IsPresent, $IncludeRecycleBin.IsPresent -Credential $Credential
@@ -85,7 +86,7 @@ function Repair-TTPrintSpooler {
                 ComputerName   = $env:COMPUTERNAME
                 FichiersPurges = $files.Count
                 Spouleur       = [string](Get-Service Spooler).Status
-                Imprimantes    = (Get-Printer -ErrorAction SilentlyContinue | Measure-Object).Count
+                Imprimantes    = @(Get-TTcPrinter).Count
             }
         }
         $res = Invoke-TTCommand -ComputerName $all -ScriptBlock $sb -Credential $Credential
@@ -154,8 +155,11 @@ function Send-TTUserMessage {
     if (-not $PSCmdlet.ShouldProcess(($ComputerName -join ', '), "Message : $Message")) { return }
     $sb = {
         param($Text, $Sec)
+        if (-not (Get-Command msg.exe -ErrorAction SilentlyContinue)) {
+            return [PSCustomObject]@{ ComputerName = $env:COMPUTERNAME; Envoye = $false; Detail = 'msg.exe absent (édition Famille)' }
+        }
         msg.exe * /TIME:$Sec $Text 2>$null
-        [PSCustomObject]@{ ComputerName = $env:COMPUTERNAME; Envoye = ($LASTEXITCODE -eq 0) }
+        [PSCustomObject]@{ ComputerName = $env:COMPUTERNAME; Envoye = ($LASTEXITCODE -eq 0); Detail = '' }
     }
     Invoke-TTCommand -ComputerName $ComputerName -ScriptBlock $sb -ArgumentList $Message, $Seconds -Credential $Credential
     Write-TTLog -Level Action -Target ($ComputerName -join ',') -Message "Message envoyé : $Message"

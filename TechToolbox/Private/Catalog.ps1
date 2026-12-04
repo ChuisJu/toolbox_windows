@@ -14,7 +14,7 @@ $script:TTCatalog = [ordered]@{
     'AD : groupes et ordinateurs' = @('Get-TTGroupMember', 'Compare-TTUserGroup', 'Get-TTEmptyGroup', 'Find-TTComputer', 'Get-TTOSReport')
     'AD : audit'                  = @('Get-TTPasswordExpiry', 'Get-TTStaleAccount', 'Get-TTADReport')
     'Sécurité et accès'           = @('Get-TTLapsPassword', 'Get-TTBitLockerKey', 'Test-TTFolderAccess')
-    'Module'                      = @('Start-TechToolbox', 'Get-TTHelp', 'Get-TTConfig', 'Set-TTConfig', 'New-TTConfigFile', 'Get-TTLog', 'New-TTPassword', 'ConvertTo-TTLogin')
+    'Module'                      = @('Start-TechToolbox', 'Get-TTHelp', 'Test-TTCompatibility', 'Get-TTConfig', 'Set-TTConfig', 'New-TTConfigFile', 'Get-TTLog', 'New-TTPassword', 'ConvertTo-TTLogin')
 }
 
 $script:TTRecipes = [ordered]@{
@@ -107,4 +107,5 @@ $script:TTKeywords = @{
     'Clear-TTTempFile'      = 'disque plein place nettoyage'
     'Invoke-TTGpUpdate'     = 'gpo stratégie gpupdate'
     'Get-TTGpResult'        = 'gpo stratégie gpresult appliquée'
+    'Test-TTCompatibility'  = 'version windows 7 8.1 10 11 server 2008 2012 2016 2019 2022 2025 powershell wmf compatibilité ancien'
 }

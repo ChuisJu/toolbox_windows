@@ -107,7 +107,7 @@ function Find-TTComputer {
                 OS                = $_.OperatingSystem
                 Actif             = $_.Enabled
                 DerniereConnexion = $_.LastLogonDate
-                IPv4              = if ($ResolveIP) { (Resolve-DnsName $_.DNSHostName -Type A -ErrorAction SilentlyContinue | Select-Object -First 1).IPAddress } else { $null }
+                IPv4              = if ($ResolveIP) { $(try { Resolve-TTcName -Name $_.DNSHostName } catch { $null }) } else { $null }
                 OU                = ($_.DistinguishedName -replace '^CN=(?:[^,\\]|\\.)+,', '')
             }
         }

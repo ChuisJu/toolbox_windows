@@ -103,7 +103,7 @@ function Unlock-TTUser {
     process {
         $targets = if ($All) {
             $l = @(Search-ADAccount -LockedOut -UsersOnly -Server $pdc)
-            if ($Select -and $l) { $l = @($l | Select-Object Name, SamAccountName, LastLogonDate | Out-GridView -Title 'Comptes à déverrouiller' -PassThru) }
+            if ($Select -and $l) { $l = @($l | Select-Object Name, SamAccountName, LastLogonDate | Show-TTGrid -Title 'Comptes à déverrouiller' -PassThru) }
             $l.SamAccountName
         } else { $Identity }
         foreach ($t in $targets) {

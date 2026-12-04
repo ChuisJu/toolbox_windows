@@ -32,19 +32,19 @@
     }
 
     # 1. Carte réseau
-    $cfgIp = @(Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.NetAdapter.Status -eq 'Up' })
+    $cfgIp = @(Get-TTcNet)
     if ($cfgIp.Count -eq 0) {
-        & $add 'Carte réseau' '-' 'KO' 'Aucune carte connectée' 'Câble, Wi-Fi, carte désactivée (Get-NetAdapter)'
+        & $add 'Carte réseau' '-' 'KO' 'Aucune carte connectée' 'Câble, Wi-Fi, carte désactivée'
         return $out
     }
-    $main = $cfgIp | Where-Object IPv4DefaultGateway | Select-Object -First 1
+    $main = $cfgIp | Where-Object { $_.Gateway } | Select-Object -First 1
     if (-not $main) { $main = $cfgIp[0] }
-    $ip = $main.IPv4Address.IPAddress | Select-Object -First 1
-    & $add 'Carte réseau' $main.InterfaceAlias 'OK' ("{0} - {1}" -f $ip, $main.NetAdapter.LinkSpeed) ''
+    $ip = $main.IPv4 | Select-Object -First 1
+    & $add 'Carte réseau' $main.Alias 'OK' ("{0} - {1}" -f $ip, $main.LinkSpeed) ''
     if ($ip -like '169.254.*') { & $add 'Adresse IP' $ip 'KO' 'Adresse APIPA : pas de réponse DHCP' 'Vérifier le DHCP, le VLAN, la prise réseau' }
 
     # 2. Passerelle
-    $gw = $main.IPv4DefaultGateway.NextHop | Select-Object -First 1
+    $gw = $main.Gateway | Select-Object -First 1
     if ($gw) {
         $r = Test-Connection -ComputerName $gw -Count 2 -Quiet -ErrorAction SilentlyContinue
         & $add 'Passerelle' $gw $(if ($r) { 'OK' } else { 'AVERT' }) $(if ($r) { 'Répond au ping' } else { 'Pas de réponse au ping' }) $(if ($r) { '' } else { 'Peut être normal (ICMP filtré) si la suite fonctionne' })
@@ -53,11 +53,12 @@
     }
 
     # 3. DNS
-    $dnsServers = @($main.DNSServer | Where-Object AddressFamily -eq 2 | ForEach-Object { $_.ServerAddresses })
+    $dnsServers = @($main.DNS)
     & $add 'Serveurs DNS' ($dnsServers -join ', ') $(if ($dnsServers) { 'OK' } else { 'KO' }) '' $(if ($dnsServers) { '' } else { 'Aucun serveur DNS configuré' })
     try {
-        $res = Resolve-DnsName -Name $cfg.DnsTestName -ErrorAction Stop -QuickTimeout | Where-Object IPAddress | Select-Object -First 1
-        & $add 'Résolution DNS' $cfg.DnsTestName 'OK' $res.IPAddress ''
+        $res = Resolve-TTcName -Name $cfg.DnsTestName
+        if (-not $res) { throw 'aucune adresse' }
+        & $add 'Résolution DNS' $cfg.DnsTestName 'OK' $res ''
     } catch {
         & $add 'Résolution DNS' $cfg.DnsTestName 'KO' $_.Exception.Message 'Clear-DnsClientCache, vérifier les serveurs DNS'
     }
@@ -68,7 +69,8 @@
         $domain = $cs.Domain
         $dcs = @()
         try {
-            $dcs = @(Resolve-DnsName -Type SRV "_ldap._tcp.dc._msdcs.$domain" -ErrorAction Stop | Where-Object NameTarget | Sort-Object Priority | Select-Object -ExpandProperty NameTarget -Unique)
+            $dcs = @(Get-TTcDomainController -Domain $domain)
+            if ($dcs.Count -eq 0) { throw 'aucun DC' }
             & $add 'Contrôleurs de domaine (SRV)' $domain 'OK' ($dcs -join ', ') ''
         } catch {
             & $add 'Contrôleurs de domaine (SRV)' $domain 'KO' 'Enregistrement SRV introuvable' 'Le poste doit utiliser les DNS du domaine (pas de DNS public)'
@@ -139,8 +141,8 @@ function Repair-TTNetwork {
     if (-not (Test-TTAdmin)) { throw 'Console administrateur requise.' }
     if (-not $PSCmdlet.ShouldProcess($env:COMPUTERNAME, "Réparation réseau ($Level)")) { return }
     $steps = @(
-        @{ N = 'Vidage du cache DNS';      A = { Clear-DnsClientCache } }
-        @{ N = 'Réenregistrement DNS';     A = { Register-DnsClient } }
+        @{ N = 'Vidage du cache DNS';      A = { ipconfig.exe /flushdns | Out-Null } }
+        @{ N = 'Réenregistrement DNS';     A = { ipconfig.exe /registerdns | Out-Null } }
         @{ N = 'Renouvellement DHCP';      A = { ipconfig.exe /release | Out-Null; ipconfig.exe /renew | Out-Null } }
     )
     if ($Level -eq 'Full') {

@@ -135,7 +135,7 @@ function Invoke-TTScript {
         if ($Report -and $res) {
             $dir = Expand-TTPath -Path (Get-TTConfig).ReportPath -Create
             $f = Join-Path $dir ('Script_{0}_{1}.csv' -f [IO.Path]::GetFileNameWithoutExtension($Path), (Get-Date -Format 'yyyyMMdd_HHmm'))
-            $res | Export-Csv -LiteralPath $f -NoTypeInformation -Delimiter ';' -Encoding UTF8
+            $res | Export-TTCsv -LiteralPath $f
             Write-Host "Rapport : $f" -ForegroundColor Cyan
         }
         $res

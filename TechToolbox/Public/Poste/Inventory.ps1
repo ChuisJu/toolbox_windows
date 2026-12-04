@@ -26,18 +26,18 @@
         $sb = {
             param($DiskWarn, $DiskCrit, $UptimeWarn, $DefDays)
             $os   = Get-CimInstance Win32_OperatingSystem
+            $osi  = Get-TTcOSInfo
             $cs   = Get-CimInstance Win32_ComputerSystem
             $bios = Get-CimInstance Win32_BIOS
             $cpu  = Get-CimInstance Win32_Processor | Select-Object -First 1
             $sys  = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'"
-            $nt   = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
-            $net  = Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object IPv4DefaultGateway | Select-Object -First 1
+            $net  = Get-TTcNet | Where-Object { $_.Gateway } | Select-Object -First 1
             $pending = (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or
                        (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or
                        [bool](Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue)
             $hf = Get-HotFix -ErrorAction SilentlyContinue | Where-Object InstalledOn | Sort-Object InstalledOn -Descending | Select-Object -First 1
-            $bl = try { [string](Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop).ProtectionStatus } catch { 'Inconnu' }
-            $av = try { Get-MpComputerStatus -ErrorAction Stop } catch { $null }
+            $bl = Get-TTcBitLocker
+            $av = Get-TTcAntivirus
 
             $freePct = if ($sys.Size) { [math]::Round($sys.FreeSpace / $sys.Size * 100) } else { $null }
             $uptime  = [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalDays, 1)
@@ -48,9 +48,10 @@
             if ($pending) { $alerts += 'Redémarrage en attente' }
             if ($bl -eq 'Off') { $alerts += 'BitLocker inactif' }
             if ($av) {
-                if (-not $av.RealTimeProtectionEnabled) { $alerts += 'Protection temps réel désactivée' }
-                if ($av.AntivirusSignatureAge -gt $DefDays) { $alerts += "Signatures Defender : $($av.AntivirusSignatureAge) j" }
-            }
+                if (-not $av.TempsReel) { $alerts += "Protection temps réel désactivée ($($av.Produit))" }
+                if ($av.SignaturesJours -gt $DefDays) { $alerts += "Signatures antivirus anciennes ($($av.Produit))" }
+            } else { $alerts += 'Aucun antivirus détecté' }
+            if ($osi.Build -lt 10240) { $alerts += "Système hors support ($($osi.Caption))" }
 
             [PSCustomObject]@{
                 ComputerName   = $env:COMPUTERNAME
@@ -58,18 +59,20 @@
                 Fabricant      = $cs.Manufacturer
                 Modele         = $cs.Model
                 NumeroSerie    = $bios.SerialNumber
-                OS             = $os.Caption
-                Version        = $nt.DisplayVersion
-                Build          = '{0}.{1}' -f $os.BuildNumber, $nt.UBR
+                OS             = $osi.Caption
+                Version        = $osi.Version
+                Build          = '{0}.{1}' -f $osi.Build, $osi.UBR
+                Edition        = $osi.Edition
+                PowerShell     = $osi.PSVersion
                 Processeur     = ($cpu.Name -replace '\s+', ' ').Trim()
                 RAMGo          = [math]::Round($cs.TotalPhysicalMemory / 1GB, 1)
                 DisqueGo       = [math]::Round($sys.Size / 1GB)
                 LibreGo        = [math]::Round($sys.FreeSpace / 1GB, 1)
                 LibrePct       = $freePct
-                IPv4           = ($net.IPv4Address.IPAddress -join ', ')
-                MAC            = $net.NetAdapter.MacAddress
-                Passerelle     = ($net.IPv4DefaultGateway.NextHop -join ', ')
-                DNS            = ($net.DNSServer | Where-Object AddressFamily -eq 2 | ForEach-Object { $_.ServerAddresses }) -join ', '
+                IPv4           = ($net.IPv4 -join ', ')
+                MAC            = $net.MAC
+                Passerelle     = ($net.Gateway -join ', ')
+                DNS            = ($net.DNS -join ', ')
                 Domaine        = $cs.Domain
                 DernierBoot    = $os.LastBootUpTime
                 UptimeJours    = $uptime
@@ -77,8 +80,8 @@
                 DernierKB      = $hf.HotFixID
                 DernierKBDate  = $hf.InstalledOn
                 BitLocker      = $bl
-                Defender       = if ($av) { if ($av.RealTimeProtectionEnabled) { 'Actif' } else { 'Inactif' } } else { 'Inconnu' }
-                SignaturesJours = if ($av) { $av.AntivirusSignatureAge } else { $null }
+                Antivirus      = if ($av) { '{0} ({1})' -f $av.Produit, $(if ($av.TempsReel) { 'actif' } else { 'inactif' }) } else { 'Aucun détecté' }
+                SignaturesJours = if ($av) { $av.SignaturesJours } else { $null }
                 Alertes        = $alerts -join ' | '
             }
         }
@@ -153,16 +156,16 @@ function Get-TTDiskSpace {
         $t = (Get-TTConfig).Thresholds
         $sb = {
             param($Warn, $Crit)
-            Get-Volume | Where-Object { $_.DriveType -eq 'Fixed' -and $_.DriveLetter -and $_.Size -gt 0 } | ForEach-Object {
-                $pct = [math]::Round($_.SizeRemaining / $_.Size * 100)
+            Get-TTcVolume | ForEach-Object {
+                $pct = [math]::Round($_.Free / $_.Size * 100)
                 [PSCustomObject]@{
                     ComputerName = $env:COMPUTERNAME
-                    Lecteur      = "$($_.DriveLetter):"
-                    Nom          = $_.FileSystemLabel
+                    Lecteur      = $_.Letter
+                    Nom          = $_.Label
                     TailleGo     = [math]::Round($_.Size / 1GB, 1)
-                    LibreGo      = [math]::Round($_.SizeRemaining / 1GB, 1)
+                    LibreGo      = [math]::Round($_.Free / 1GB, 1)
                     LibrePct     = $pct
-                    Sante        = [string]$_.HealthStatus
+                    Sante        = $_.Health
                     Resultat     = if ($pct -lt $Crit) { 'KO' } elseif ($pct -lt $Warn) { 'AVERT' } else { 'OK' }
                 }
             }
@@ -260,6 +263,12 @@ function Get-TTLoggedOnUser {
     process { foreach ($c in $ComputerName) { $all.Add($c) } }
     end {
         $sb = {
+            if (-not (Get-Command quser.exe -ErrorAction SilentlyContinue)) {
+                # Éditions Famille : pas de quser, seulement l'utilisateur de la console
+                $u = (Get-CimInstance Win32_ComputerSystem).UserName
+                if ($u) { return [PSCustomObject]@{ ComputerName = $env:COMPUTERNAME; Utilisateur = $u; Session = 'console'; Id = ''; Etat = 'Actif'; Inactivite = ''; Ouverture = ''; Courante = $false } }
+                return
+            }
             $lines = @(quser.exe 2>$null)
             foreach ($l in ($lines | Select-Object -Skip 1)) {
                 $parts = $l.Substring(1).Trim() -split '\s{2,}'

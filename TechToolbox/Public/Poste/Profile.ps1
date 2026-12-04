@@ -144,7 +144,7 @@ function Clear-TTAppCache {
             Chrome  = @{ P = 'chrome'; D = @('Cache', 'Code Cache', 'GPUCache' | ForEach-Object { "$L\Google\Chrome\User Data\Default\$_" }) }
         }
         foreach ($a in $Apps) {
-            $procs = @(Get-Process -Name $def[$a].P -IncludeUserName -ErrorAction SilentlyContinue | Where-Object { $_.UserName -and ($_.UserName -split '\\')[-1] -eq $leaf })
+            $procs = @(Get-TTcUserProcess -Name $def[$a].P -User $leaf)
             if (-not $Simulate) { $procs | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2 }
             $size = 0; $count = 0
             foreach ($d in $def[$a].D) {

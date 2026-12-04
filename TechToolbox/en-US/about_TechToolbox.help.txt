@@ -66,6 +66,13 @@ LONG DESCRIPTION
     LAPS / BitLocker : délégation de lecture des attributs correspondants.
     Find-TTLockoutSource : lecture du journal Sécurité du PDC.
 
+  VERSIONS DE WINDOWS
+    Postes cibles : Windows 7 SP1 à 11, Server 2008 R2 à 2025, PowerShell 3.0
+    minimum (WMF 5.1 recommandé). Sur les systèmes anciens, les commandes
+    utilisent automatiquement des équivalents WMI.
+    Test-TTCompatibility -ComputerName PC07    niveau Complet / Dégradé / Non supporté
+    Test-TTCompatibility -Self                 contrôle du poste du technicien
+
   PIÈGES CONNUS
     - Encodage : garder les fichiers .ps1 en UTF-8 avec BOM (accents en 5.1).
     - CSV Excel « point-virgule » = ANSI : Import-TTUser -Encoding Default.

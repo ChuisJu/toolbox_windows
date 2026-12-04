@@ -11,6 +11,7 @@
         [pscredential]$Credential
     )
     $cfg = Get-TTConfig
+    $ScriptBlock = Add-TTCompat -ScriptBlock $ScriptBlock     # versions de Windows / PowerShell
     $local  = @($ComputerName | Where-Object { Test-TTLocalComputer $_ })
     $remote = @($ComputerName | Where-Object { -not (Test-TTLocalComputer $_) } | Select-Object -Unique)
 

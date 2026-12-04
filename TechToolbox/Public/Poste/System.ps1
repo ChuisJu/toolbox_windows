@@ -37,6 +37,10 @@
                 Get-ChildItem -LiteralPath $f -File -ErrorAction SilentlyContinue | Where-Object Name -ne 'desktop.ini' |
                     ForEach-Object { & $item 'Dossier Démarrage' $_.Name $_.FullName $(if ($f -like 'C:\Users\*') { ($f -split '\\')[2] } else { 'Tous' }) }
             }
+            if (-not (Test-TTcCommand Get-ScheduledTask)) {
+                & $item 'Tâche planifiée' '(non analysées : Windows 7 / 2008 R2)' 'schtasks /query /v' ''
+                return
+            }
             Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.State -ne 'Disabled' -and $_.TaskPath -notlike '\Microsoft\*' } | ForEach-Object {
                 $t = $_
                 $kinds = @($t.Triggers | ForEach-Object { $_.CimClass.CimClassName })
@@ -295,23 +299,21 @@ function Get-TTPrinterStatus {
     process { foreach ($c in $ComputerName) { $all.Add($c) } }
     end {
         $sb = {
-            $ports = @{}
-            Get-PrinterPort -ErrorAction SilentlyContinue | ForEach-Object { $ports[$_.Name] = $_.PrinterHostAddress }
-            Get-Printer -ErrorAction SilentlyContinue | ForEach-Object {
-                $addr = $ports[$_.PortName]
+            Get-TTcPrinter | ForEach-Object {
+                $addr = $_.Address
                 $reach = if ($addr) { Test-Connection -ComputerName $addr -Count 1 -Quiet -ErrorAction SilentlyContinue } else { $null }
-                $status = "$($_.PrinterStatus)"
+                $status = $_.Status
                 [PSCustomObject]@{
                     ComputerName = $env:COMPUTERNAME
                     Imprimante   = $_.Name
                     Defaut       = $_.Default
                     Etat         = $status
-                    Travaux      = $_.JobCount
-                    Pilote       = $_.DriverName
-                    Port         = $_.PortName
+                    Travaux      = $_.Jobs
+                    Pilote       = $_.Driver
+                    Port         = $_.Port
                     Adresse      = $addr
                     Joignable    = $reach
-                    Resultat     = if ($reach -eq $false -or $status -match 'Error|Offline|PaperJam|NoToner|Erreur') { 'KO' } elseif ($_.JobCount -gt 0 -or $status -notmatch 'Normal|Idle|^0$') { 'AVERT' } else { 'OK' }
+                    Resultat     = if ($reach -eq $false -or $status -match 'Error|Offline|PaperJam|NoToner|Stopped|Erreur') { 'KO' } elseif ($_.Jobs -gt 0 -or $status -notmatch 'Normal|Idle|Printing|^0$|^$') { 'AVERT' } else { 'OK' }
                 }
             }
         }

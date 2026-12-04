@@ -112,6 +112,8 @@ function Start-TechToolbox {
         & $A '71' 'À DISTANCE' 'Allumer un poste (Wake-on-LAN)'    { Send-TTWakeOnLan -MacAddress (Read-TTValue 'Adresse MAC' -Mandatory) }
         & $A '72' 'À DISTANCE' 'Copier des fichiers vers des postes' { Copy-TTFileToComputer -Path (Read-TTValue 'Fichier ou dossier source' -Mandatory) -Destination (Read-TTValue 'Dossier de destination' 'C:\Temp') -ComputerName (Read-TTComputer) -Confirm:$false }
         & $A '73' 'À DISTANCE' 'Exécuter un script sur des postes' { $f = Read-TTValue 'Chemin du script .ps1' -Mandatory; Invoke-TTScript -Path $f -ComputerName (Read-TTComputer) -Report }
+        & $A '74' 'À DISTANCE' 'Compatibilité des postes (Windows, PowerShell)' { Test-TTCompatibility -ComputerName (Read-TTComputer) }
+        & $A '75' 'À DISTANCE' 'Contrôle du poste du technicien' { Test-TTCompatibility -Self }
         & $A '40' 'GPO ET OFFICE' 'Forcer les stratégies de groupe'   { Invoke-TTGpUpdate -ComputerName (Read-TTComputer) -Confirm:$false }
         & $A '41' 'GPO ET OFFICE' 'GPO appliquées / refusées'         { $c = Read-TTComputer; $u = Read-TTValue 'Utilisateur DOMAINE\login (vide = partie ordinateur)' ''; Get-TTGpResult -ComputerName $c[0] -UserName $u -IncludeEvents }
         & $A '42' 'GPO ET OFFICE' 'Réparer Office'                    { Repair-TTOffice -ComputerName (Read-TTComputer) -Type (Read-TTValue 'Type Quick ou Online' 'Quick') }
@@ -177,16 +179,16 @@ function Start-TechToolbox {
 
         switch ($choice) {
             'Q' { break }
-            'G' { if ($last) { $last | Out-GridView -Title 'TechToolbox - dernier résultat' } else { Write-Host 'Aucun résultat.' } ; Read-Host 'Entrée pour continuer' | Out-Null }
+            'G' { if ($last) { $last | Show-TTGrid -Title 'TechToolbox - dernier résultat' } else { Write-Host 'Aucun résultat.' } ; Read-Host 'Entrée pour continuer' | Out-Null }
             'E' {
                 if ($last) {
                     $f = Join-Path (Expand-TTPath -Path $cfg.ReportPath -Create) ('Export_{0}.csv' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
-                    $last | Export-Csv -LiteralPath $f -NoTypeInformation -Delimiter ';' -Encoding UTF8
+                    $last | Export-TTCsv -LiteralPath $f
                     Write-Host "Exporté : $f" -ForegroundColor Green
                 } else { Write-Host 'Aucun résultat.' }
                 Read-Host 'Entrée pour continuer' | Out-Null
             }
-            'L' { Get-TTLog -Days 7 | Out-GridView -Title 'Journal TechToolbox (7 jours)'; }
+            'L' { Get-TTLog -Days 7 | Show-TTGrid -Title 'Journal TechToolbox (7 jours)'; Read-Host 'Entrée pour continuer' | Out-Null }
             'H' { Get-TTHelp | Out-Host; Read-Host 'Entrée pour continuer' | Out-Null }
             'R' { Get-TTHelp -Recipes | Out-Host; Read-Host 'Entrée pour continuer' | Out-Null }
             { $_ -match '^\?\s*(\d+)$' } {

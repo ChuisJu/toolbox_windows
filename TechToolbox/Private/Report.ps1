@@ -73,7 +73,7 @@ tr.ko td{background:#fdecec !important} tr.warn td{background:#fff6e0 !important
         [void]$body.AppendLine((ConvertTo-TTHtmlTable -Rows $rows))
         if (-not $NoCsv) {
             $csv = Join-Path $dir ('{0}_{1}_{2}.csv' -f $BaseName, ($name -replace '[^\w\-]+', '_'), $stamp)
-            $rows | Export-Csv -LiteralPath $csv -NoTypeInformation -Delimiter ';' -Encoding UTF8
+            $rows | Export-TTCsv -LiteralPath $csv
         }
     }
     $page = "<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'><title>$(& $enc $Title)</title>$css</head><body>$($body.ToString())</body></html>"

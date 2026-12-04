@@ -1,6 +1,6 @@
 ﻿@{
     RootModule           = 'TechToolbox.psm1'
-    ModuleVersion        = '1.2.0'
+    ModuleVersion        = '1.3.0'
     GUID                 = '1ff9cadd-e11f-4bb4-ba0b-f0bb408fc1fb'
     Author               = 'Julien Dubois'
     CompanyName          = 'Formation PowerShell - techniciens de proximité'
@@ -73,6 +73,7 @@
         'Start-TechToolbox',
         'Stop-TTRestart',
         'Sync-TTTime',
+        'Test-TTCompatibility',
         'Test-TTFolderAccess',
         'Test-TTNetwork',
         'Test-TTPendingReboot',

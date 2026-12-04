@@ -113,14 +113,14 @@ function Import-TTUser {
     param(
         [Parameter(Mandatory)][string]$Path,
         [string]$Delimiter,
-        [ValidateSet('UTF8', 'Default', 'Unicode', 'UTF7', 'UTF32', 'ASCII', 'BigEndianUnicode', 'OEM')][string]$Encoding,
+        [ValidateSet('UTF8', 'Default', 'ANSI', 'Unicode', 'UTF32', 'ASCII', 'BigEndianUnicode', 'OEM')][string]$Encoding,
         [switch]$IncludePassword
     )
     Assert-TTADModule
     $cfg = Get-TTConfig
     if (-not $Delimiter) { $Delimiter = $cfg.Import.Delimiter }
     if (-not $Encoding)  { $Encoding = $cfg.Import.Encoding }
-    $rows = @(Import-Csv -LiteralPath $Path -Delimiter $Delimiter -Encoding $Encoding)
+    $rows = @(Import-Csv -LiteralPath $Path -Delimiter $Delimiter -Encoding (Resolve-TTEncoding $Encoding))
     if ($rows.Count -eq 0) { throw "Aucune ligne lue dans $Path (séparateur '$Delimiter' ?)" }
     $map = $cfg.Import.ColumnMap
     $cols = $rows[0].PSObject.Properties.Name
@@ -154,7 +154,7 @@ function Import-TTUser {
     if (-not $IncludePassword) { $results = $results | Select-Object * -ExcludeProperty MotDePasse }
     $dir = Expand-TTPath -Path $cfg.ReportPath -Create
     $report = Join-Path $dir ('Import_{0}.csv' -f (Get-Date -Format 'yyyyMMdd_HHmm'))
-    $results | Export-Csv -LiteralPath $report -NoTypeInformation -Delimiter ';' -Encoding UTF8
+    $results | Export-TTCsv -LiteralPath $report
     Write-TTLog -Level Action -Message "Import $Path : $(@($results | Where-Object Resultat -eq 'Créé').Count) créé(s) sur $($rows.Count) ; rapport $report"
     $results
     Write-Host "Rapport : $report" -ForegroundColor Cyan

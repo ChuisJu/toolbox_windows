@@ -12,9 +12,9 @@ Get-TTHelp -Recipes     # que faire pour tel symptôme
 
 | | |
 |---|---|
-| **Commandes** | 69, en 13 thèmes |
-| **Cibles** | Windows 10 / 11, Windows Server 2016 à 2025, Active Directory |
-| **PowerShell** | Windows PowerShell 5.1 (recommandé), PowerShell 7 pour la partie poste |
+| **Commandes** | 70, en 13 thèmes |
+| **Cibles** | Windows 7 à 11, Windows Server 2008 R2 à 2025 (voir [compatibilité](#3-bis-compatibilité-des-versions-de-windows)), Active Directory |
+| **PowerShell** | Windows PowerShell 5.1 (recommandé) ou PowerShell 7 sur le poste du technicien ; 3.0 minimum sur les postes cibles |
 | **Configuration** | Un fichier `.psd1` par organisation : le même module sert chez tous les clients |
 | **Traçabilité** | Chaque action est journalisée ; rapports HTML et CSV |
 
@@ -24,7 +24,7 @@ Get-TTHelp -Recipes     # que faire pour tel symptôme
 
 1. [Ce que fait la boîte à outils](#1-ce-que-fait-la-boîte-à-outils)
 2. [Prérequis](#2-prérequis)
-3. [Installation](#3-installation)
+3. [Installation](#3-installation) — [compatibilité des versions de Windows](#3-bis-compatibilité-des-versions-de-windows)
 4. [Premier lancement](#4-premier-lancement)
 5. [Le menu](#5-le-menu)
 6. [L'aide intégrée](#6-laide-intégrée)
@@ -48,6 +48,7 @@ Historique des versions : **[CHANGELOG.md](CHANGELOG.md)**.
 
 | Thème | Exemples de questions auxquelles elle répond |
 |---|---|
+| **Compatibilité** | Que peut-on faire sur ce vieux serveur ? Le poste du technicien est-il bien équipé ? |
 | **Poste : inventaire** | Quel modèle, quel numéro de série, quelle version de Windows, combien de place, quels logiciels ? |
 | **Poste : diagnostic** | Pourquoi c'est lent ? Pourquoi il a redémarré ? Qu'est-ce qui plante ? Les mises à jour passent-elles ? |
 | **Poste : réparation** | Débloquer l'impression, redémarrer un service, nettoyer le disque, réparer Windows Update, désinstaller un logiciel |
@@ -114,6 +115,73 @@ Relancez `Install-TechToolbox.ps1` : l'ancienne version est remplacée, votre co
 
 ---
 
+## 3 bis. Compatibilité des versions de Windows
+
+La boîte à outils détecte la version de Windows et de PowerShell **sur chaque poste cible** et choisit automatiquement la bonne méthode : commande moderne si elle existe, sinon équivalent WMI ou outil natif. Aucun paramètre à changer.
+
+```powershell
+Test-TTCompatibility -ComputerName PC07, SRV-OLD01      # que peut-on faire sur ces postes ?
+Test-TTCompatibility -Self                              # le poste du technicien est-il bien équipé ?
+Get-ADComputer -Filter * | Test-TTCompatibility | Where-Object Niveau -ne 'Complet'
+```
+
+### Postes cibles
+
+| Système | PowerShell d'origine | Niveau | Remarques |
+|---|---|---|---|
+| Windows 11 (21H2 à 25H2) | 5.1 | **Complet** | |
+| Windows 10 (1507 à 22H2) | 5.1 | **Complet** | Fin de support Microsoft le 14/10/2025 (signalé dans les inventaires) |
+| Windows Server 2016 / 2019 / 2022 / 2025 | 5.1 | **Complet** | Server Core compris |
+| Windows 8.1 / Server 2012 R2 | 4.0 | **Complet** | WMF 5.1 recommandé ; hors support |
+| Windows 8 / Server 2012 | 3.0 | **Dégradé** | Installer WMF 5.1 pour le niveau complet |
+| Windows 7 SP1 / Server 2008 R2 | 2.0 | **Non supporté** tel quel | Avec **WMF 5.1** (ou 3.0+) : **Dégradé** |
+| Windows Vista / Server 2008 et antérieurs | 1.0 / 2.0 | Non supporté | |
+
+**Niveau dégradé** : toutes les commandes fonctionnent, avec ces équivalents automatiques :
+
+| Information | Méthode moderne (Windows 8.1 / 2012 R2+) | Repli automatique |
+|---|---|---|
+| Réseau (IP, passerelle, DNS, MAC) | `Get-NetIPConfiguration` | `Win32_NetworkAdapterConfiguration` |
+| Disques | `Get-Volume` | `Win32_LogicalDisk` |
+| Imprimantes, ports, travaux | `Get-Printer`, `Get-PrinterPort` | `Win32_Printer`, `Win32_TCPIPPrinterPort`, `Win32_PrintJob` |
+| BitLocker | `Get-BitLockerVolume` | `Win32_EncryptableVolume` |
+| Antivirus | `Get-MpComputerStatus` (Defender) | Centre de sécurité (`SecurityCenter2`), tout antivirus |
+| Résolution DNS, contrôleurs de domaine | `Resolve-DnsName` | .NET, `nltest /dsgetdc` |
+| Processus d'un utilisateur | `Get-Process -IncludeUserName` | `Win32_Process.GetOwner()` |
+| Administrateurs locaux | `Get-LocalGroupMember` | ADSI (`WinNT://`) |
+| Corbeille | `Clear-RecycleBin` | Purge de `$Recycle.Bin` |
+| Tâches planifiées au démarrage | `Get-ScheduledTask` | Non analysées (signalé) |
+
+**Selon l'édition** : sur les éditions Famille, `quser` et `msg` n'existent pas (seul l'utilisateur de la console est visible, pas de message). Sur Server Core, la grille graphique est remplacée par un tableau avec sélection par numéros.
+
+### Poste du technicien
+
+| Système / PowerShell | Statut |
+|---|---|
+| Windows 10 / 11, Server 2016+ avec **Windows PowerShell 5.1** | **Recommandé** : tout fonctionne |
+| PowerShell 7.x | Fonctionne ; le module AD passe par une session de compatibilité et `Test-ComputerSecureChannel` n'existe pas (le diagnostic réseau le signale) |
+| Windows 7 / 8.1 comme poste du technicien | Non recommandé (RSAT et modules récents indisponibles) |
+
+Différences 5.1 / 7 gérées automatiquement :
+
+| Sujet | Windows PowerShell 5.1 | PowerShell 7 | Ce que fait le module |
+|---|---|---|---|
+| `Export-Csv -Encoding UTF8` | UTF-8 avec BOM | UTF-8 **sans** BOM (accents cassés dans Excel) | Toujours UTF-8 avec BOM |
+| `Import-Csv -Encoding Default` | ANSI | UTF-8 | « Default » / « ANSI » = vraie page de code ANSI dans les deux versions |
+| `Out-GridView` | Présent (hors Server Core) | Présent sous Windows | Repli texte si absent |
+| Module ActiveDirectory | Natif | Session de compatibilité | Fonctionne ; 5.1 conseillé |
+
+### Active Directory
+
+| Élément | Exigence |
+|---|---|
+| Niveau fonctionnel | Windows Server 2008 R2 ou supérieur (attribut `msDS-UserPasswordExpiryTimeComputed`) |
+| Windows LAPS | Schéma étendu (Server 2019+ à jour, ou mise à jour du schéma) ; sinon LAPS historique |
+| Sauvegarde BitLocker dans l'AD | GPO « Stocker les informations de récupération BitLocker dans AD DS » |
+| Corbeille AD | Facultative (non utilisée par le module, utile en cas de suppression) |
+
+---
+
 ## 4. Premier lancement
 
 ```powershell
@@ -153,7 +221,7 @@ Sans configuration, le module fonctionne avec des valeurs par défaut prudentes 
 
 | Touche | Effet |
 |---|---|
-| `1` à `73` | Lance l'action |
+| `1` à `75` | Lance l'action |
 | `H` | Aide : commandes par thème |
 | `?12` | Aide détaillée de l'action 12 (paramètres, exemples) |
 | `R` | Recettes de dépannage par symptôme |
@@ -338,6 +406,7 @@ La référence complète (syntaxe, exemples) est dans **[docs/Commandes.md](docs
 |---|---|
 | `Start-TechToolbox` (`tt`) | Menu interactif |
 | `Get-TTHelp` | Aide intégrée |
+| `Test-TTCompatibility [-Self]` | Versions de Windows / PowerShell des postes et niveau de fonctionnement |
 | `Get-TTConfig`, `Set-TTConfig`, `New-TTConfigFile` | Configuration |
 | `Get-TTLog` | Journal des actions |
 | `New-TTPassword` | Mot de passe aléatoire robuste |
@@ -671,6 +740,12 @@ Depuis Windows 11 24H2, `netsh wlan` exige que les services de localisation soie
 </details>
 
 <details>
+<summary><b>« PowerShell 2.0 sur PC-XX : version 3.0 minimum requise »</b></summary>
+
+Le poste est un Windows 7 / Server 2008 R2 sans mise à jour de PowerShell. Installez WMF 5.1 (nécessite .NET Framework 4.5.2), puis relancez. `Test-TTCompatibility` liste tous les postes concernés.
+</details>
+
+<details>
 <summary><b>Pourquoi rester en Windows PowerShell 5.1 ?</b></summary>
 
 Le module ActiveDirectory, `Test-ComputerSecureChannel` et plusieurs outils Windows y fonctionnent nativement. En PowerShell 7, le module AD passe par une session de compatibilité (objets désérialisés) et `Test-ComputerSecureChannel` n'existe pas.
@@ -689,7 +764,7 @@ toolbox_windows/
 │  │  ├─ Core/                     Menu, aide, configuration, journal
 │  │  ├─ Poste/                    Inventaire, diagnostic, réparation, réseau, profils, GPO, à distance
 │  │  └─ AD/                       Comptes, cycle de vie, groupes, audit, LAPS/BitLocker, droits
-│  ├─ Private/                     Journal, exécution distante, rapports, texte, droits, catalogue
+│  ├─ Private/                     Compatibilité, journal, exécution distante, rapports, texte, droits, catalogue
 │  ├─ Templates/                   CSV d'import, exemple de configuration client
 │  ├─ Tests/                       Tests Pester
 │  ├─ fr-FR/, en-US/               about_TechToolbox (Get-Help about_TechToolbox)
@@ -703,7 +778,7 @@ toolbox_windows/
 ### Ajouter une commande
 
 1. Créez la fonction dans `Public/<Thème>/` avec une aide complète (`.SYNOPSIS`, `.DESCRIPTION`, au moins un `.EXAMPLE`).
-2. Pour agir sur des postes : écrivez un bloc qui renvoie des objets avec `ComputerName = $env:COMPUTERNAME`, et passez-le à `Invoke-TTCommand` (local et distant gérés).
+2. Pour agir sur des postes : écrivez un bloc qui renvoie des objets avec `ComputerName = $env:COMPUTERNAME`, et passez-le à `Invoke-TTCommand` (local et distant gérés). Dans ce bloc, utilisez les fonctions de compatibilité `Get-TTcNet`, `Get-TTcVolume`, `Get-TTcPrinter`, `Get-TTcBitLocker`, `Get-TTcAntivirus`, `Resolve-TTcName`, `Get-TTcOSInfo`, `Test-TTcCommand` plutôt que les commandes récentes : elles sont injectées automatiquement sur la cible et fonctionnent de Windows 7 à Windows 11.
 3. Si elle modifie quelque chose : `[CmdletBinding(SupportsShouldProcess)]` et `Write-TTLog -Level Action`.
 4. Ajoutez-la à `FunctionsToExport` (manifeste) et au catalogue (`Private/Catalog.ps1`), éventuellement au menu.
 5. Enregistrez le fichier en **UTF-8 avec BOM**.

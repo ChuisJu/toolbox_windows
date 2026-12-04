@@ -136,3 +136,23 @@ Describe 'Qualité du module' {
         }
     }
 }
+
+Describe 'Compatibilité' {
+    It 'injecte la couche de compatibilité après le bloc param()' {
+        InModuleScope TechToolbox {
+            $sb = Add-TTCompat -ScriptBlock { param([int]$a, [int]$b) $a + $b }
+            $sb.ToString().TrimStart() | Should -BeLike 'param(*'
+            $sb.ToString() | Should -Match 'function Get-TTcNet'
+            & $sb 2 3 | Should -Be 5
+        }
+    }
+    It 'fonctionne avec un bloc sans param()' {
+        InModuleScope TechToolbox { & (Add-TTCompat -ScriptBlock { 'ok' }) | Should -Be 'ok' }
+    }
+    It 'choisit le bon encodage CSV selon la version de PowerShell' {
+        InModuleScope TechToolbox {
+            $r = Resolve-TTEncoding 'Default'
+            if ($PSVersionTable.PSVersion.Major -ge 6) { $r | Should -BeOfType [Text.Encoding] } else { $r | Should -Be 'Default' }
+        }
+    }
+}

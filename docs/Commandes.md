@@ -1,4 +1,4 @@
-# Référence des commandes TechToolbox 1.2.0
+# Référence des commandes TechToolbox 1.3.0
 
 > Fichier généré par `Build/New-TTDocs.ps1` à partir de l'aide intégrée (`Get-Help <commande>`). Ne pas modifier à la main.
 
@@ -16,7 +16,7 @@
 - **AD : groupes et ordinateurs** : [Get-TTGroupMember](#get-ttgroupmember), [Compare-TTUserGroup](#compare-ttusergroup), [Get-TTEmptyGroup](#get-ttemptygroup), [Find-TTComputer](#find-ttcomputer), [Get-TTOSReport](#get-ttosreport)
 - **AD : audit** : [Get-TTPasswordExpiry](#get-ttpasswordexpiry), [Get-TTStaleAccount](#get-ttstaleaccount), [Get-TTADReport](#get-ttadreport)
 - **Sécurité et accès** : [Get-TTLapsPassword](#get-ttlapspassword), [Get-TTBitLockerKey](#get-ttbitlockerkey), [Test-TTFolderAccess](#test-ttfolderaccess)
-- **Module** : [Start-TechToolbox](#start-techtoolbox), [Get-TTHelp](#get-tthelp), [Get-TTConfig](#get-ttconfig), [Set-TTConfig](#set-ttconfig), [New-TTConfigFile](#new-ttconfigfile), [Get-TTLog](#get-ttlog), [New-TTPassword](#new-ttpassword), [ConvertTo-TTLogin](#convertto-ttlogin)
+- **Module** : [Start-TechToolbox](#start-techtoolbox), [Get-TTHelp](#get-tthelp), [Test-TTCompatibility](#test-ttcompatibility), [Get-TTConfig](#get-ttconfig), [Set-TTConfig](#set-ttconfig), [New-TTConfigFile](#new-ttconfigfile), [Get-TTLog](#get-ttlog), [New-TTPassword](#new-ttpassword), [ConvertTo-TTLogin](#convertto-ttlogin)
 
 ## Poste : inventaire
 
@@ -1260,6 +1260,32 @@ Get-TTHelp
 Get-TTHelp Test-TTFolderAccess
 Get-TTHelp -Search imprimante
 Get-TTHelp -Recipes
+```
+
+### Test-TTCompatibility
+
+Indique ce que la boîte à outils peut faire sur un poste : versions de Windows et de PowerShell, WinRM, composants présents.
+
+Niveau Complet  : Windows 8.1 / Server 2012 R2 et suivants avec PowerShell 4+ (tout fonctionne).
+Niveau Dégradé  : Windows 7 / Server 2008 R2 / Windows 8 avec PowerShell 3+ : les commandes
+utilisent automatiquement des équivalents WMI (réseau, disques, imprimantes,
+BitLocker, antivirus) ; les tâches planifiées ne sont pas analysées.
+Non supporté    : PowerShell 2.0 (installer WMF 5.1), ou WinRM inaccessible.
+-Self contrôle le poste du technicien : édition de PowerShell, modules AD / GPMC / LAPS, grille graphique.
+
+**Syntaxe**
+
+```powershell
+Test-TTCompatibility [-ComputerName <String[]>] [-Credential <PSCredential>]
+Test-TTCompatibility [-Self]
+```
+
+**Exemples**
+
+```powershell
+Test-TTCompatibility -ComputerName PC07, SRV-OLD01
+Test-TTCompatibility -Self
+Get-ADComputer -Filter * -SearchBase 'OU=Postes,DC=corp,DC=local' | Test-TTCompatibility | Where-Object Niveau -ne 'Complet'
 ```
 
 ### Get-TTConfig
