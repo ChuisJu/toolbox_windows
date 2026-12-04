@@ -1,0 +1,6 @@
+# Rapports et journaux générés
+Rapports/
+Logs/
+*.log
+# Fichiers de configuration clients (peuvent contenir des noms internes)
+*.local.psd1
