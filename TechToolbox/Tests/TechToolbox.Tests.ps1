@@ -82,3 +82,26 @@ Describe 'Fonctions internes' {
         }
     }
 }
+
+Describe 'Droits NTFS' {
+    It 'convertit les droits génériques' {
+        InModuleScope TechToolbox {
+            Get-TTRightsLabel -Mask (ConvertTo-TTFileRight -Mask 268435456) | Should -Be 'Contrôle total'          # GENERIC_ALL
+            Get-TTRightsLabel -Mask (ConvertTo-TTFileRight -Mask -1610612736) | Should -Be 'Lecture et exécution' # GENERIC_READ|EXECUTE
+        }
+    }
+    It 'reconnaît les droits standards : <Mask> -> <Label>' -ForEach @(
+        @{ Mask = 2032127; Label = 'Contrôle total' }
+        @{ Mask = 1245631; Label = 'Modification' }
+        @{ Mask = 1179817; Label = 'Lecture et exécution' }
+        @{ Mask = 0;       Label = 'Aucun accès' }
+    ) {
+        InModuleScope TechToolbox -Parameters @{ M = $Mask; L = $Label } { param($M, $L) Get-TTRightsLabel -Mask $M | Should -Be $L }
+    }
+    It 'applique la priorité du refus sur le partage' {
+        InModuleScope TechToolbox {
+            Get-TTShareRightsLabel -AllowRights 'Full' -DenyRights 'Read' | Should -Be 'Refusé'
+            Get-TTShareRightsLabel -AllowRights 'Read', 'Change' | Should -Be 'Modification'
+        }
+    }
+}

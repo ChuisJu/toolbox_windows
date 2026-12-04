@@ -71,6 +71,13 @@ Toutes les commandes qui modifient quelque chose acceptent `-WhatIf` et `-Confir
 | `Send-TTUserMessage -Message '…'` | Message à l'utilisateur |
 | `Restart-TTComputer -DelayMinutes 10` / `Stop-TTRestart` | Redémarrage avec préavis / annulation |
 | `Invoke-TTFleetReport -Path postes.txt \| -SearchBase 'OU=Postes'` | Inventaire de parc → HTML + CSV, postes injoignables |
+| `Invoke-TTGpUpdate` | Force les GPO (ordinateur ; + utilisateurs connectés si la console GPMC est installée) |
+| `Get-TTGpResult [-UserName DOM\login] [-IncludeEvents]` | GPO appliquées / refusées et pourquoi (droits, filtre WMI, lien désactivé…) |
+| `Get-TTUserProfile [-Size]` | Profils du poste : chargé, dernière utilisation, profil temporaire, clé .bak, dossier orphelin |
+| `Reset-TTUserProfile -UserName login` | Profil corrompu : dossier renommé (données conservées), clé ProfileList sauvegardée puis supprimée |
+| `Clear-TTAppCache -App Teams,Outlook,Edge,Chrome -UserName login [-RebuildOst]` | Ferme l'application pour cet utilisateur et vide son cache |
+| `Reset-TTOneDrive` | `onedrive.exe /reset` + relance (dans la session de l'utilisateur) |
+| `Repair-TTOffice -Type Quick\|Online` | Réparation Microsoft 365 Apps (Click-to-Run) |
 
 ### Active Directory
 
@@ -89,6 +96,9 @@ Toutes les commandes qui modifient quelque chose acceptent `-WhatIf` et `-Confir
 | `Get-TTPasswordExpiry -Days 14` | Mots de passe qui expirent |
 | `Get-TTStaleAccount -Type User\|Computer [-Disable]` | Comptes inactifs |
 | `Get-TTADReport` | Rapport HTML de santé de l'annuaire |
+| `Get-TTLapsPassword PC07 [-ToClipboard]` | Mot de passe administrateur local (Windows LAPS ou LAPS historique), consultation journalisée |
+| `Get-TTBitLockerKey PC07 [-KeyId 4A1B2C3D]` | Clé de récupération BitLocker sauvegardée dans l'AD |
+| `Test-TTFolderAccess -Path \\srv\partage\dossier -Identity login [-Detail]` | « Pourquoi n'a-t-il pas accès ? » : NTFS + partage, groupes imbriqués compris, refus prioritaires |
 
 ### Outils
 
@@ -128,6 +138,9 @@ Import-TTUser -Path \\srv\rh$\arrivees.csv -IncludePassword
 - **Mots de passe** : jamais écrits dans le journal. `Import-TTUser -IncludePassword` les place dans le rapport CSV : à transmettre de façon sécurisée puis supprimer.
 - **Droits** : les actions sur les postes exigent une console administrateur et des droits d'administrateur sur les cibles ; les actions AD, une délégation sur les OU concernées ; `Find-TTLockoutSource`, la lecture du journal Sécurité du PDC.
 - **LastLogonDate** est répliquée avec 9 à 14 jours de retard : fiable pour les inactifs (> 30 j), pas pour « hier ».
+- **Secrets** : `Get-TTLapsPassword` et `Get-TTBitLockerKey` journalisent chaque consultation (jamais la valeur) et exigent la délégation de lecture correspondante dans l'AD.
+- **GPO utilisateur à distance** : `gpupdate /target:user` lancé via WinRM s'appliquerait à la session du technicien ; `Invoke-TTGpUpdate` utilise `Invoke-GPUpdate` (GPMC) pour viser les utilisateurs connectés.
+- **Droits effectifs** : `Test-TTFolderAccess` est une estimation (groupes locaux du serveur de fichiers et accès conditionnel non évalués) ; l'onglet Sécurité › Avancé › Accès effectif fait foi.
 - **Double saut** : une commande exécutée à distance ne peut pas accéder elle-même à un partage réseau.
 - **Tests** : `Invoke-Pester .\TechToolbox\Tests` (Pester 5).
 

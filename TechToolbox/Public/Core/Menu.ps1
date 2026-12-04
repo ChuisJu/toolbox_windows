@@ -63,6 +63,7 @@ function Start-TechToolbox {
         & $A '6'  'POSTE' 'Redémarrage en attente ?'               { Test-TTPendingReboot -ComputerName (Read-TTComputer) }
         & $A '7'  'POSTE' 'Administrateurs locaux'                 { Get-TTLocalAdmin -ComputerName (Read-TTComputer) }
         & $A '8'  'POSTE' 'Sessions ouvertes'                      { Get-TTLoggedOnUser -ComputerName (Read-TTComputer) }
+        & $A '9'  'POSTE' 'Profils utilisateurs'                   { Get-TTUserProfile -ComputerName (Read-TTComputer) }
 
         & $A '10' 'DÉPANNAGE' 'Diagnostic réseau (ce poste)'       { Test-TTNetwork }
         & $A '11' 'DÉPANNAGE' 'Réparer le réseau (ce poste)'       { Repair-TTNetwork -Level (Read-TTValue 'Niveau Light ou Full' 'Light') }
@@ -80,6 +81,17 @@ function Start-TechToolbox {
             $src = Read-TTValue 'Fichier de postes (.txt) ou OU (OU=...)' -Mandatory
             if ($src -match '^(OU|CN)=') { Invoke-TTFleetReport -SearchBase $src } else { Invoke-TTFleetReport -Path $src }
         } 'List'
+        & $A '19' 'DÉPANNAGE' 'Vider le cache Teams/Outlook/Edge'  {
+            $c = Read-TTComputer; $u = Read-TTValue 'Login de l''utilisateur' -Mandatory
+            $apps = @((Read-TTValue 'Applications (Teams, Outlook, Edge, Chrome)' 'Teams') -split '[,; ]+' | Where-Object { $_ })
+            Clear-TTAppCache -App $apps -UserName $u -ComputerName $c -WhatIf | Out-Host
+            if (Read-TTYesNo 'Fermer l''application et vider le cache') { Clear-TTAppCache -App $apps -UserName $u -ComputerName $c -RebuildOst:($apps -contains 'Outlook' -and (Read-TTYesNo 'Reconstruire aussi le fichier OST')) -Confirm:$false }
+        }
+        & $A '40' 'GPO ET OFFICE' 'Forcer les stratégies de groupe'   { Invoke-TTGpUpdate -ComputerName (Read-TTComputer) -Confirm:$false }
+        & $A '41' 'GPO ET OFFICE' 'GPO appliquées / refusées'         { $c = Read-TTComputer; $u = Read-TTValue 'Utilisateur DOMAINE\login (vide = partie ordinateur)' ''; Get-TTGpResult -ComputerName $c[0] -UserName $u -IncludeEvents }
+        & $A '42' 'GPO ET OFFICE' 'Réparer Office'                    { Repair-TTOffice -ComputerName (Read-TTComputer) -Type (Read-TTValue 'Type Quick ou Online' 'Quick') }
+        & $A '43' 'GPO ET OFFICE' 'Réinitialiser OneDrive (session utilisateur)' { Reset-TTOneDrive }
+        & $A '44' 'GPO ET OFFICE' 'Réinitialiser un profil corrompu'  { $c = Read-TTComputer; Reset-TTUserProfile -ComputerName $c[0] -UserName (Read-TTValue 'Login' -Mandatory) } 'List'
 
         & $A '20' 'ACTIVE DIRECTORY' 'Rechercher un utilisateur'       { Find-TTUser (Read-TTValue 'Nom, prénom, login, mail ou téléphone' -Mandatory) } 'Table' $true
         & $A '21' 'ACTIVE DIRECTORY' 'Fiche et diagnostic d''un compte' { Get-TTUser (Read-TTValue 'Login' -Mandatory) } 'List' $true
@@ -107,6 +119,9 @@ function Start-TechToolbox {
         & $A '30' 'ACTIVE DIRECTORY' 'Retour d''un collaborateur'        { Restore-TTUser (Read-TTValue 'Login' -Mandatory) } 'List' $true
         & $A '31' 'ACTIVE DIRECTORY' 'Mots de passe qui expirent'      { Get-TTPasswordExpiry -Days ([int](Read-TTValue 'Dans les N jours' "$($cfg.Thresholds.PasswordExpiryDays)")) } 'Table' $true
         & $A '32' 'ACTIVE DIRECTORY' 'Rapport de santé de l''annuaire'   { Get-TTADReport } 'Table' $true
+        & $A '33' 'ACTIVE DIRECTORY' 'Mot de passe LAPS d''un poste'      { Get-TTLapsPassword (Read-TTValue 'Poste' -Mandatory) -ToClipboard:(Read-TTYesNo 'Copier dans le presse-papiers plutôt que l''afficher') } 'List' $true
+        & $A '34' 'ACTIVE DIRECTORY' 'Clé de récupération BitLocker'     { Get-TTBitLockerKey (Read-TTValue 'Poste' -Mandatory) -KeyId (Read-TTValue 'Début de l''ID de clé (vide = toutes)' '') } 'List' $true
+        & $A '35' 'ACTIVE DIRECTORY' 'Pourquoi pas accès à ce dossier ?' { Test-TTFolderAccess -Path (Read-TTValue 'Chemin (\\serveur\partage\dossier)' -Mandatory) -Identity (Read-TTValue 'Login' -Mandatory) } 'List' $true
     ) | Where-Object { $hasAD -or -not $_.AD }
 
     $last = $null
